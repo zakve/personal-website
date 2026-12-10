@@ -1,0 +1,20 @@
+---
+import { Moon, Sun } from "lucide-react";
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-tint transition-colors hover:bg-ink hover:text-paper"
+>
+  <Sun className="h-4 w-4 dark:hidden" aria-hidden="true" />
+  <Moon className="hidden h-4 w-4 dark:block" aria-hidden="true" />
+  <span class="sr-only">Switch between light and dark theme</span>
+</button>
+
+<script>
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("dark");
+    localStorage.setItem("theme", dark ? "dark" : "light");
+  });
+</script>
