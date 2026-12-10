@@ -1,0 +1,570 @@
+---
+import { getImage } from "astro:assets";
+import {
+  ArrowUpRight,
+  Award,
+  BookOpen,
+  Code,
+  FileText,
+  Fingerprint,
+  Github,
+  GraduationCap,
+  Linkedin,
+  MessageSquareText,
+  Mic,
+  Newspaper,
+  Presentation,
+  ScrollText,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+import Bookshelf from "@/components/Bookshelf.astro";
+import CredentialCard from "@/components/CredentialCard.astro";
+import Nav from "@/components/Nav.astro";
+import Projects from "@/components/Projects";
+import SampleTag from "@/components/SampleTag.astro";
+import Section from "@/components/Section.astro";
+import { books as allBooks } from "@/data/books";
+import { degrees, jobs } from "@/data/career";
+import { courses as allCourses, meetups as allMeetups } from "@/data/learning";
+import { profile } from "@/data/profile";
+import { projectFilters, projects } from "@/data/projects";
+import { talks as allTalks, type Talk } from "@/data/teaching";
+import { writing as allWriting, type Writing } from "@/data/writing";
+import Layout from "@/layouts/Layout.astro";
+import { personJsonLd } from "@/lib/machine-profile";
+import { showSamples, withoutSamples } from "@/lib/samples";
+
+const external = { target: "_blank", rel: "noopener noreferrer" };
+
+const stack = [
+  ...profile.skills.map(({ group, tools }) => ({ group, tools: tools.join(", ") })),
+  {
+    group: "Languages",
+    tools: profile.languages.map(({ language, fluency }) => `${language} (${fluency})`).join(", "),
+  },
+];
+
+// The two running rows of chips in "What I work with": short names only, development in one row, the rest in the other.
+const shortNames = (groups: string[]) =>
+  profile.skills.filter(({ group }) => groups.includes(group)).flatMap(({ tools }) => tools.map((tool) => tool.replace(/ \(.*\)$/, "")));
+const marqueeRows = [shortNames(["Frontend", "Backend"]), shortNames(["Data and tests", "Design", "Research"])];
+
+// The hero builds up once on page load: text first, then the buttons, then the card.
+const enter = "animate-in fade-in-0 slide-in-from-bottom-4 duration-700 fill-mode-both";
+
+const linkIcons: Record<string, LucideIcon> = {
+  GitHub: Github,
+  LinkedIn: Linkedin,
+  ORCID: Fingerprint,
+};
+
+// Icon and colour of the tile next to each publication and talk, by kind.
+const onMint = "bg-mint text-white dark:text-[#062b27]";
+const onMark = "bg-mark text-[#2b1d00]";
+const writingStyle: Record<Writing["kind"], { icon: LucideIcon; color: string }> = {
+  "Journal article": { icon: ScrollText, color: "bg-accent text-white" },
+  "Conference paper": { icon: FileText, color: onMint },
+  "Conference abstract": { icon: MessageSquareText, color: "bg-pink text-white" },
+  Software: { icon: Code, color: onMark },
+  Article: { icon: Newspaper, color: "bg-pink text-white" },
+};
+const talkStyle: Record<Talk["kind"], { icon: LucideIcon; color: string }> = {
+  "University course": { icon: GraduationCap, color: "bg-accent text-white" },
+  "University lecture": { icon: BookOpen, color: "bg-accent text-white" },
+  "Conference talk": { icon: Presentation, color: onMint },
+  "Meetup talk": { icon: Mic, color: "bg-pink text-white" },
+  Workshop: { icon: Users, color: onMark },
+  Course: { icon: Award, color: onMark },
+};
+const dotColors = ["bg-accent", "bg-pink", "bg-mint", "bg-mark"];
+
+const jsonLd = JSON.stringify(personJsonLd(Astro.site!));
+
+const writing = withoutSamples(allWriting);
+const talks = withoutSamples(allTalks);
+const courses = withoutSamples(allCourses);
+const meetups = withoutSamples(allMeetups);
+const books = withoutSamples(allBooks);
+const hasCoursesOrMeetups = courses.length > 0 || meetups.length > 0;
+
+const researchKinds: Writing["kind"][] = ["Journal article", "Conference paper", "Conference abstract"];
+const stats = [
+  { value: 10, suffix: "+", label: "years of design and code", href: "#experience" },
+  { value: projects.length, suffix: "", label: "projects in the portfolio", href: "#projects" },
+  {
+    value: writing.filter((item) => researchKinds.includes(item.kind)).length,
+    suffix: "",
+    label: "research papers and abstracts",
+    href: "#writing",
+  },
+];
+
+const navItems = [
+  { id: "experience", label: "Experience" },
+  { id: "projects", label: "Projects" },
+  writing.length > 0 && { id: "writing", label: "Research" },
+  talks.length > 0 && { id: "teaching", label: "Teaching" },
+  hasCoursesOrMeetups && { id: "learning", label: "Learning" },
+  books.length > 0 && { id: "reading", label: "Reading" },
+  { id: "contact", label: "Contact" },
+].filter((item): item is { id: string; label: string } => Boolean(item));
+
+// The project grid is a React island, so each image is resized here and handed over as URLs:
+// one for the card, one for the full-screen gallery and one for its thumbnail strip.
+// Draft descriptions are left out of a production build.
+const resize = async (image: ImageMetadata, width: number) =>
+  (await getImage({ src: image, width: Math.min(width, image.width), format: "webp" })).src;
+
+const galleryProjects = await Promise.all(
+  projects.map(async ({ images, ...project }) => ({
+    ...project,
+    // The texts of a draft project are only shown in development.
+    ...(project.draft && !showSamples && { description: undefined, role: undefined, highlights: undefined, madeFor: undefined, stack: undefined }),
+    images: await Promise.all(
+      images.map(async (image) => ({
+        cover: await resize(image, 1020),
+        full: await resize(image, 1920),
+        thumb: await resize(image, 160),
+        whole: image.width / image.height < 1.25,
+      })),
+    ),
+  })),
+);
+---
+
+<Layout
+  title="Martin Zaklasnik, developer and designer in Brno"
+  description="Martin Zaklasnik builds web and mobile apps at Purple Technology and researches verifiable micro-credentials at Mendel University in Brno."
+>
+  <link slot="head" rel="alternate" type="text/markdown" href="/profile.md" title="Profile in Markdown" />
+  <link slot="head" rel="alternate" type="application/json" href="/resume.json" title="Résumé as JSON" />
+  <script is:inline slot="head" type="application/ld+json" set:html={jsonLd} />
+
+  <Nav name={profile.name} items={navItems} />
+
+  <main id="top">
+    <section class="relative isolate overflow-hidden">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
+        <div class="dot-grid absolute inset-0"></div>
+        <div class="absolute -top-24 left-[6%] h-80 w-80 animate-drift rounded-full bg-accent/25 blur-[110px]"></div>
+        <div class="absolute right-[4%] top-40 h-72 w-72 animate-drift rounded-full bg-pink/20 blur-[110px] [animation-delay:-6s]"></div>
+        <div class="absolute bottom-0 left-[42%] h-64 w-64 animate-drift rounded-full bg-mint/20 blur-[110px] [animation-delay:-11s]"></div>
+      </div>
+      <div class="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-14 px-5 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <h1 class:list={["font-display text-[clamp(2.6rem,6vw,4.6rem)] font-semibold leading-[1.03] tracking-[-0.03em]", enter]}>
+            I build apps and research certificates anyone can verify.
+          </h1>
+          <p class:list={["mt-6 max-w-xl text-xl leading-relaxed text-muted [animation-delay:120ms]", enter]}>
+            {profile.summary}
+          </p>
+          <div class:list={["mt-9 flex flex-wrap items-center gap-3 [animation-delay:240ms]", enter]}>
+            <a href="#projects" class="btn btn-primary">See my projects</a>
+            <a href="#writing" class="btn btn-ghost">Read the research</a>
+            <div class="flex gap-2 sm:ml-2">
+              {
+                profile.links.slice(0, 2).map((link) => {
+                  const Icon = linkIcons[link.label];
+                  return (
+                    <a
+                      href={link.href}
+                      {...external}
+                      class="grid h-12 w-12 place-items-center rounded-full border border-line bg-surface transition-colors hover:border-ink"
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      <span class="sr-only">{link.label}</span>
+                    </a>
+                  );
+                })
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class:list={["[animation-delay:360ms]", enter]}>
+          <CredentialCard />
+        </div>
+      </div>
+    </section>
+
+    <section id="about" aria-labelledby="about-title" class="scroll-mt-24 pb-14 md:pb-20">
+      <div class="mx-auto grid max-w-6xl gap-5 px-5 md:px-8 lg:grid-cols-12">
+        <div class="panel reveal p-7 md:p-9 lg:col-span-7 lg:row-span-2">
+          <h2 id="about-title" class="font-display text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
+            I work across design and code.
+          </h2>
+          <p class="mt-5 text-lg text-muted">
+            On the design side that means logos, posters and interfaces. On the code side it is React, React Native
+            and serverless backends in TypeScript.
+          </p>
+          <p class="mt-4 text-lg text-muted">
+            Alongside work I&apos;m a PhD student at the Faculty of Business and Economics of Mendel University in
+            Brno. I study how a blockchain can keep a micro-credential verifiable even when the school that issued it
+            no longer exists.
+          </p>
+          <p class="mt-4 text-lg text-muted">
+            Since 2022 I have also chaired the committee of a homeowners&apos; association.
+          </p>
+        </div>
+
+        <div class="panel reveal overflow-hidden py-7 lg:col-span-5">
+          <h3 class="px-7 font-display text-xl font-semibold tracking-tight">What I work with</h3>
+          {/* Decorative: the same names are listed in the table below. */}
+          <div
+            class="mt-5 space-y-3 [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]"
+            aria-hidden="true"
+          >
+            {
+              marqueeRows.map((row, rowIndex) => (
+                <div
+                  class:list={[
+                    "flex w-max animate-marquee gap-3 hover:[animation-play-state:paused]",
+                    rowIndex % 2 === 1 && "[animation-direction:reverse]",
+                  ]}
+                >
+                  {/* The row is doubled so the loop has no visible seam. */}
+                  {[...row, ...row].map((tool) => (
+                    <span class="chip bg-tint px-4 py-2 font-display">{tool}</span>
+                  ))}
+                </div>
+              ))
+            }
+          </div>
+        </div>
+
+        <ul class="grid grid-cols-3 gap-5 lg:col-span-5">
+          {
+            stats.map((stat) => (
+              <li class="reveal">
+                <a href={stat.href} class="panel block h-full p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
+                  <span
+                    class="block bg-holo bg-clip-text font-display text-4xl font-semibold tabular-nums tracking-tight text-transparent md:text-5xl"
+                    data-count={stat.value}
+                    data-suffix={stat.suffix}
+                  >
+                    {stat.value}
+                    {stat.suffix}
+                  </span>
+                  <span class="mt-2 block text-sm leading-snug text-muted">{stat.label}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+
+        <dl class="panel reveal grid gap-x-10 gap-y-7 p-7 sm:grid-cols-2 md:p-9 lg:col-span-12 lg:grid-cols-3">
+          {
+            stack.map(({ group, tools }, i) => (
+              <div>
+                <dt class="flex items-center gap-2.5 font-display font-semibold">
+                  <span class:list={["h-2.5 w-2.5 rounded-full", dotColors[i % dotColors.length]]} aria-hidden="true" />
+                  {group}
+                </dt>
+                <dd class="mt-1.5 text-muted">{tools}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <Section id="experience" title="Experience" intro="Where I have worked and studied.">
+      <div class="grid gap-x-16 gap-y-12 lg:grid-cols-[1.5fr_1fr]">
+        <div>
+          <h3 class="font-display text-xl font-semibold tracking-tight">Work</h3>
+          <ol class="mt-4 divide-y divide-line border-y border-line">
+            {
+              jobs.map((job) => (
+                <li class="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[8.5rem_1fr]">
+                  <p class="text-[0.9375rem] text-muted sm:pt-1">
+                    {!job.end && (
+                      <span class="relative mr-2 inline-flex h-2 w-2 align-middle" aria-hidden="true">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-75" />
+                        <span class="relative inline-flex h-2 w-2 rounded-full bg-mint" />
+                      </span>
+                    )}
+                    {job.period}
+                  </p>
+                  <div>
+                    <p class="font-display text-lg font-semibold leading-snug tracking-tight">{job.role}</p>
+                    <p class="text-[0.9375rem] text-muted">{job.company}</p>
+                    {job.summary && <p class="mt-2 max-w-prose text-ink/80">{job.summary}</p>}
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <div>
+          <h3 class="font-display text-xl font-semibold tracking-tight">Education</h3>
+          <ol class="mt-4 divide-y divide-line border-y border-line">
+            {
+              degrees.map((item) => (
+                <li class="grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[6.5rem_1fr]">
+                  <p class="text-[0.9375rem] text-muted sm:pt-1">{item.period}</p>
+                  <div>
+                    <p class="font-display text-lg font-semibold leading-snug tracking-tight">{item.degree}</p>
+                    <p class="text-[0.9375rem] text-muted">{item.school}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </Section>
+
+    <Projects client:visible projects={galleryProjects} filters={projectFilters} />
+
+    {
+      writing.length > 0 && (
+        <Section
+          id="writing"
+          title="Research and writing"
+          intro="Papers and articles, mostly on issuing and verifying micro-credentials with blockchain."
+        >
+          <ul class="grid gap-5">
+            {writing.map((item) => {
+              const { icon: Icon, color } = writingStyle[item.kind];
+              return (
+                <li class="reveal">
+                  <article class="panel group relative overflow-hidden p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift md:p-8">
+                    <div
+                      class="absolute inset-x-0 top-0 h-1 bg-holo opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-hidden="true"
+                    />
+                    <div class="grid gap-x-7 gap-y-5 md:grid-cols-[3.5rem_1fr]">
+                      <span class:list={["grid h-14 w-14 place-items-center rounded-2xl", color]}>
+                        <Icon className="h-6 w-6" aria-hidden="true" />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap gap-2">
+                          <span class="chip bg-tint font-display font-medium">{item.year}</span>
+                          <span class="chip bg-tint">{item.kind}</span>
+                        </div>
+                        <h3 class="mt-4 font-display text-2xl font-semibold leading-snug tracking-tight md:text-[1.75rem]">
+                          <a href={item.href} {...external} class="transition-colors hover:text-accent">
+                            {item.title}
+                          </a>
+                          {item.sample && <SampleTag />}
+                        </h3>
+                        {item.summary && <p class="mt-3 max-w-3xl text-lg text-muted">{item.summary}</p>}
+                        <p class="mt-4 text-[0.9375rem]">
+                          {item.authors?.split(", ").map((author, i, all) => (
+                            <span class={author.startsWith("M. Z") ? "font-semibold" : "text-muted"}>
+                              {author}
+                              {i < all.length - 1 && ", "}
+                            </span>
+                          ))}
+                        </p>
+                        <p class="text-[0.9375rem] italic text-muted">{item.venue}</p>
+                        <a href={item.href} {...external} class="link mt-4 inline-flex items-center gap-1.5 break-all text-[0.9375rem]">
+                          {item.linkLabel}
+                          <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )
+    }
+
+    {
+      talks.length > 0 && (
+        <Section
+          id="teaching"
+          title="Teaching and talks"
+          intro="Courses, lectures and talks I have given."
+        >
+          <ol class="relative ml-5 space-y-5 border-l-2 border-line pl-10">
+            {talks.map((talk) => {
+              const { icon: Icon, color } = talkStyle[talk.kind];
+              return (
+                <li class="reveal relative">
+                  <span
+                    class:list={[
+                      "absolute -left-[3.8125rem] top-5 grid h-10 w-10 place-items-center rounded-full ring-8 ring-paper",
+                      color,
+                    ]}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div class="panel p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
+                    <div class="flex flex-wrap gap-2">
+                      {talk.date && <span class="chip bg-tint font-display font-medium">{talk.date}</span>}
+                      <span class="chip bg-tint">{talk.kind}</span>
+                    </div>
+                    <h3 class="mt-4 font-display text-2xl font-semibold leading-snug tracking-tight">
+                      {talk.title}
+                      {talk.sample && <SampleTag />}
+                    </h3>
+                    <p class="mt-1 text-muted">{talk.where}</p>
+                    {talk.href && (
+                      <a href={talk.href} {...external} class="link mt-4 inline-flex items-center gap-1.5 text-[0.9375rem]">
+                        {talk.linkLabel ?? "Details"}
+                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Section>
+      )
+    }
+
+    {
+      hasCoursesOrMeetups && (
+        <Section id="learning" title="Learning" intro="Courses I finished and meetups I went to.">
+          <div class="space-y-5">
+            {courses.length > 0 && (
+              <div class="panel reveal p-6 md:p-8">
+                <h3 class="font-display text-xl font-semibold tracking-tight">Completed courses</h3>
+                <ul class="mt-5 grid gap-3 sm:grid-cols-2">
+                  {courses.map((course) => (
+                    <li class="rounded-2xl bg-tint p-5">
+                      <p class="font-display text-lg font-semibold leading-snug tracking-tight">
+                        {course.title}
+                        {course.sample && <SampleTag />}
+                      </p>
+                      <p class="mt-1 text-[0.9375rem] text-muted">
+                        {[course.provider, course.year].filter(Boolean).join(", ")}
+                      </p>
+                      {course.href && (
+                        <a href={course.href} {...external} class="link mt-3 inline-flex items-center gap-1.5 text-[0.9375rem]">
+                          {course.linkLabel ?? "Details"}
+                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {meetups.length > 0 && (
+              <div class="panel reveal p-6 md:p-8">
+                <h3 class="font-display text-xl font-semibold tracking-tight">Meetups and conferences</h3>
+                <ul class="mt-3 divide-y divide-line">
+                  {meetups.map((meetup) => (
+                    <li class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4">
+                      <div>
+                        <p class="font-display text-lg font-semibold tracking-tight">
+                          {meetup.href ? (
+                            <a href={meetup.href} {...external} class="transition-colors hover:text-accent">
+                              {meetup.title}
+                            </a>
+                          ) : (
+                            meetup.title
+                          )}
+                          {meetup.sample && <SampleTag />}
+                        </p>
+                        <p class="text-[0.9375rem] text-muted">{meetup.organizer}</p>
+                      </div>
+                      <span class="text-[0.9375rem] text-muted">{meetup.date}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </Section>
+      )
+    }
+
+    {
+      books.length > 0 && (
+        <Section id="reading" title="Bookshelf" intro="Books I finished. The stars are my ratings on Goodreads.">
+          <Bookshelf books={books} goodreadsUrl={profile.goodreadsUrl} />
+        </Section>
+      )
+    }
+
+    <section id="contact" aria-labelledby="contact-title" class="scroll-mt-24 px-3 py-14 md:py-20">
+      <div
+        class="reveal relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] px-6 py-14 text-white md:px-14 md:py-20"
+        style="background: radial-gradient(120% 140% at 0% 0%, #4532c9 0%, #1d1650 45%, #0f0c26 100%)"
+      >
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
+          <div class="absolute -right-10 -top-16 h-72 w-72 animate-drift rounded-full bg-[#ff70a4]/35 blur-[100px]"></div>
+          <div class="absolute -bottom-20 right-1/3 h-72 w-72 animate-drift rounded-full bg-[#5eead4]/25 blur-[100px] [animation-delay:-8s]"></div>
+        </div>
+        <h2 id="contact-title" class="font-display text-4xl font-semibold leading-[1.05] tracking-tight md:text-5xl">
+          Get in touch
+        </h2>
+        <p class="mt-4 max-w-xl text-lg text-white/70">
+          For projects, research questions or paper ideas, reach me on whichever of these you already use.
+        </p>
+        <ul class="mt-10 grid gap-3 sm:grid-cols-3">
+          {
+            profile.links.map((link) => {
+              const Icon = linkIcons[link.label];
+              return (
+                <li>
+                  <a
+                    href={link.href}
+                    {...external}
+                    class="flex items-center gap-3 rounded-2xl bg-white/10 p-4 ring-1 ring-white/10 transition-colors hover:bg-white hover:text-[#110e28]"
+                  >
+                    <Icon className="h-6 w-6 shrink-0" aria-hidden="true" />
+                    <span class="min-w-0">
+                      <span class="block font-display font-semibold">{link.label}</span>
+                      <span class="block truncate text-sm opacity-70">
+                        {link.href.replace(/^https:\/\/(www\.)?[^/]+\//, "").replace(/\/$/, "")}
+                      </span>
+                    </span>
+                    <ArrowUpRight className="ml-auto h-5 w-5 shrink-0 opacity-60" aria-hidden="true" />
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-5 pb-10 text-sm text-muted md:px-8">
+    <span>© {new Date().getFullYear()} {profile.name}</span>
+    <span>
+      This profile as <a href="/profile.md" class="underline hover:text-ink">Markdown</a> or{" "}
+      <a href="/resume.json" class="underline hover:text-ink">JSON</a>
+    </span>
+    <span>Designed and built in Brno with Astro</span>
+  </footer>
+</Layout>
+
+<script>
+  // The numbers in the stat tiles count up the first time they scroll into view.
+  const counters = document.querySelectorAll<HTMLElement>("[data-count]");
+
+  if (counters.length > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          observer.unobserve(entry.target);
+          const el = entry.target as HTMLElement;
+          const target = Number(el.dataset.count);
+          const suffix = el.dataset.suffix ?? "";
+          const start = performance.now();
+          const tick = (now: number) => {
+            const progress = Math.min((now - start) / 900, 1);
+            el.textContent = Math.round(target * (1 - (1 - progress) ** 3)) + suffix;
+            if (progress < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.6 },
+    );
+    counters.forEach((el) => observer.observe(el));
+  }
+</script>

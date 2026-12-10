@@ -1,0 +1,110 @@
+---
+// One row of book covers that scrolls sideways, so a long reading list stays compact.
+import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+
+import type { Book } from "@/data/books";
+
+import SampleTag from "./SampleTag.astro";
+
+interface Props {
+  books: Book[];
+  goodreadsUrl?: string;
+}
+
+const { books, goodreadsUrl } = Astro.props;
+
+// Covers are drawn in CSS, cycling through these colours.
+const coverColors = [
+  "bg-accent text-white",
+  "bg-[#110e28] text-white dark:bg-tint",
+  "bg-pink text-white",
+  "bg-mark text-[#2b1d00]",
+  "bg-mint text-white dark:text-[#062b27]",
+];
+---
+
+<div class="mb-6 flex items-center justify-between gap-4">
+  {
+    goodreadsUrl ? (
+      <a href={goodreadsUrl} target="_blank" rel="noopener noreferrer" class="link inline-flex items-center gap-1.5 text-[0.9375rem]">
+        My shelf on Goodreads
+        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+      </a>
+    ) : (
+      <span />
+    )
+  }
+  <div class="flex gap-2">
+    <button type="button" class="btn-round" data-shelf-prev>
+      <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+      <span class="sr-only">Previous books</span>
+    </button>
+    <button type="button" class="btn-round" data-shelf-next>
+      <ChevronRight className="h-5 w-5" aria-hidden="true" />
+      <span class="sr-only">Next books</span>
+    </button>
+  </div>
+</div>
+
+<ul
+  data-shelf
+  class="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-6 overflow-x-auto scroll-smooth px-5 pb-2 pt-3 motion-reduce:scroll-auto md:-mx-8 md:scroll-px-8 md:px-8"
+>
+  {
+    books.map((book, i) => {
+      const Cover = book.href ? "a" : "div";
+      const rating = book.rating;
+      return (
+        <li class="w-40 shrink-0 snap-start sm:w-44">
+          <Cover
+            {...(book.href ? { href: book.href, target: "_blank", rel: "noopener noreferrer" } : {})}
+            class:list={[
+              "relative flex aspect-[2/3] flex-col justify-between overflow-hidden rounded-l-md rounded-r-2xl p-4 pl-6 transition-transform duration-300 hover:-translate-y-2 hover:-rotate-1",
+              coverColors[i % coverColors.length],
+            ]}
+          >
+            <span class="absolute inset-y-0 left-0 w-3 bg-black/20" aria-hidden="true" />
+            <p class="break-words font-display text-lg font-semibold leading-tight tracking-tight">{book.title}</p>
+            <p class="text-sm opacity-80">{book.author}</p>
+          </Cover>
+          <div class="mt-3 flex items-center justify-between gap-2 text-sm text-muted">
+            {rating && (
+              <span class="flex gap-0.5" role="img" aria-label={`Rated ${rating} out of 5`}>
+                {Array.from({ length: 5 }, (_, star) => (
+                  <Star
+                    className={`h-3.5 w-3.5 ${star < rating ? "fill-mark text-mark" : "text-line"}`}
+                    aria-hidden="true"
+                  />
+                ))}
+              </span>
+            )}
+            {book.year && <span>{book.year}</span>}
+          </div>
+          {book.sample && (
+            <p class="mt-1">
+              <SampleTag />
+            </p>
+          )}
+        </li>
+      );
+    })
+  }
+</ul>
+
+<script>
+  const shelf = document.querySelector<HTMLElement>("[data-shelf]");
+  const prev = document.querySelector<HTMLButtonElement>("[data-shelf-prev]");
+  const next = document.querySelector<HTMLButtonElement>("[data-shelf-next]");
+
+  if (shelf && prev && next) {
+    const update = () => {
+      prev.disabled = shelf.scrollLeft <= 1;
+      next.disabled = shelf.scrollLeft >= shelf.scrollWidth - shelf.clientWidth - 1;
+    };
+    prev.addEventListener("click", () => shelf.scrollBy({ left: -shelf.clientWidth * 0.8 }));
+    next.addEventListener("click", () => shelf.scrollBy({ left: shelf.clientWidth * 0.8 }));
+    shelf.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+</script>
